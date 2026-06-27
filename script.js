@@ -1,433 +1,837 @@
+/************************************************************************
+ * CyberGuardians — Refactored, Modernized Frontend Engine
+ * - Dynamic, secure masking of local storage check history.
+ * - Structured event binding (No inline HTML handlers).
+ * - Animated Circular score gauges.
+ * - Secure HTML injections protecting against XSS injections.
+ * - Custom Toast notifications replacing browser alert windows.
+ ************************************************************************/
 
-    /************************************************************************
-     * CyberGuardians — single-file demo app
-     * - Replace the brand logo by setting the image src below (logoUrl variable)
-     * - All data is stored in localStorage under "cg_data" (safe demo, no server)
-     *
-     * Features implemented:
-     * - heuristics-based leak scoring for email, phone, links, messages
-     * - sensitivity detection using token/keyword checks
-     * - suggestions tailored to risk level
-     * - alert saving, dashboard counters, and news panel (static)
-     *
-     * This is a client-side demo. For production:
-     * - Move scoring to server or vetted local model
-     * - Integrate threat intel feeds & link reputation services
-     * - Add authentication & secure storage
-     ************************************************************************/
+// ---------- CONFIG & DATA ----------
+const STORAGE_KEY = "cg_data_v1";
+const defaultState = {
+  checks: [],
+  alerts: [],
+  stats: { total: 0, low: 0, medium: 0, high: 0 },
+  last: null
+};
 
-    // ---------- CONFIG ----------
-    const logoUrl = ""; // <-- PLACE YOUR LOGO URL HERE (string). If blank, fallback icon shows.
+// Curated Educational News
+const NEWS = [
+  {
+    title: "Massive SMS Phishing Campaign Targets Banking Credentials",
+    date: "2026-06-15",
+    summary: "Attackers are dispatching high-priority transaction reports with embedded spoofed domains. Never supply OTP numbers or login credentials to unauthorized messaging pages."
+  },
+  {
+    title: "Credential Stuffing Breaches Spread via Consolidated Lists",
+    date: "2026-06-08",
+    summary: "Leaked database credential listings are targeted by bot attacks to access auxiliary service panels. Multi-Factor Authentication (MFA) protects account entry even when key passwords leak."
+  },
+  {
+    title: "Phishing Attackers Impersonate Refund & Utility Portals",
+    date: "2026-06-02",
+    summary: "Fraudulent refund campaigns are posing as energy providers or tax rebates to extract personal bank info. Authenticate link details directly through service providers."
+  },
+  {
+    title: "SIM Swap Scams Exploit Public Identity Indicators",
+    date: "2026-05-28",
+    summary: "Identity brokers scrape phone registries to execute carrier transfers, capturing SMS validation codes. Set up accounts with carrier lock codes and authenticators."
+  }
+];
 
-    // sample static news (replace by server/RSS later)
-    const NEWS = [
-      {title: "Massive SMS phishing campaign targets bank customers", date: "2025-11-10", summary: "Fake transaction alerts sent via SMS with malicious links. Don’t click suspicious links; verify directly with your bank."},
-      {title: "New credential stuffing technique spreads via leaked lists", date: "2025-11-08", summary: "Attackers re-use credentials from old breaches to compromise accounts. Use unique passwords and MFA."},
-      {title: "Fraudsters target customers with fake refund portals", date: "2025-11-05", summary: "Always verify refund links by visiting the official website, not through email or SMS links."},
-      {title: "SIM swap scams rise in urban centers", date: "2025-10-29", summary: "Call your carrier to add a SIM PIN and avoid sharing OTPs with anyone."}
-    ];
+let state = loadState();
 
-    // ---------- Storage & state ----------
-    const STORAGE_KEY = "cg_data_v1";
-    const defaultState = {checks:[], alerts:[], stats:{total:0,low:0,medium:0,high:0}, last:null};
+// ---------- UTILITIES: SENSITIVE DATA MASKING ----------
+function maskSensitiveData(text, type) {
+  if (!text) return "";
 
-    function loadState(){
-      try{
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(defaultState));
-      }catch(e){ console.warn("load error",e); return JSON.parse(JSON.stringify(defaultState)); }
+  // 1. Mask credit cards
+  const ccRegex = /\b(?:\d[ -]*?){13,19}\b/g;
+  text = text.replace(ccRegex, (ccVal) => {
+    let clean = ccVal.replace(/\D/g, "");
+    if (clean.length >= 13 && clean.length <= 19) {
+      return "•••• •••• •••• " + clean.slice(-4);
     }
-    function saveState(s){ localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+    return ccVal;
+  });
 
-    let state = loadState();
+  // 2. Mask password lines (e.g., "password: Secret123" -> "password: •••••••••")
+  const passKeywords = /(pass|password|pwd|secret|pin|cvv|otp|one-time)\s*[:=]\s*([^\s\n]+)/gi;
+  text = text.replace(passKeywords, (match, key, val) => {
+    return key + ": " + "•".repeat(Math.max(4, val.length));
+  });
 
-    // ---------- Logo handling ----------
-    (function initLogo(){
-      const img = document.getElementById("brandLogo");
-      const fallback = document.getElementById("logoFallback");
-      if(logoUrl && logoUrl.trim().length>0){
-        img.src = logoUrl;
-        img.onload = ()=>{ img.style.display="block"; fallback.style.display="none"; };
-        img.onerror = ()=>{ img.style.display="none"; fallback.style.display="block"; };
-      } else {
-        img.style.display="none"; fallback.style.display="block";
+  // 3. Mask emails (e.g., "john.doe@example.com" -> "j***e@example.com")
+  const emailRegex = /([a-zA-Z0-9._%+-]+)@([a-z0-9.-]+\.[a-z]{2,})/gi;
+  text = text.replace(emailRegex, (match, user, domain) => {
+    if (user.length <= 2) {
+      return user[0] + "***@" + domain;
+    }
+    return user[0] + "***" + user[user.length - 1] + "@" + domain;
+  });
+
+  // 4. Mask phone numbers
+  const phoneRegex = /(\+?\d{1,3})?[\s-]?\(?(\d{2,4})\)?[\s-]?(\d{3,4})[\s-]?(\d{3,4})/g;
+  text = text.replace(phoneRegex, (match, country, area, mid, last) => {
+    let countryStr = country ? country + " " : "";
+    let areaStr = area ? "(" + area + ") " : "";
+    return countryStr + areaStr + "•••-••••";
+  });
+
+  // 5. Mask URL parameters
+  const urlRegex = /(https?:\/\/[^\s\n]+)/gi;
+  text = text.replace(urlRegex, (match) => {
+    try {
+      let urlObj = new URL(match);
+      if (urlObj.search) {
+        let params = new URLSearchParams(urlObj.search);
+        for (let key of params.keys()) {
+          params.set(key, "••••");
+        }
+        urlObj.search = params.toString();
       }
-    })();
-
-    // ---------- Navigation ----------
-    function navTo(e){
-      const target = e.currentTarget.dataset.target;
-      document.querySelectorAll(".nav-item").forEach(n=> n.classList.toggle("active", n.dataset.target===target));
-      document.querySelectorAll(".view").forEach(v=> v.style.display = "none");
-      const el = document.getElementById("view-" + target);
-      if(el) el.style.display = "block";
-      // adjust URL hash for shareability
-      history.replaceState(null,'', '#'+target);
-      renderSidebarHighlights();
+      return urlObj.toString();
+    } catch (e) {
+      return match;
     }
+  });
 
-    // set initial view based on hash
-    (function startView(){
-      const hash = location.hash.replace('#','') || 'dashboard';
-      const el = document.querySelector(`.nav-item[data-target="${hash}"]`);
-      if(el) el.click(); else document.querySelector(`.nav-item[data-target="dashboard"]`).click();
-      renderAll();
-    })();
+  return text;
+}
 
-    // ---------- Analysis logic (heuristic) ----------
-    function analyzeInput(){
-      const raw = document.getElementById("inputText").value.trim();
-      if(!raw){
-        alert("Please paste some text (email, link, SMS, or phone number) to analyze.");
-        return;
-      }
-      const selectedType = document.getElementById("inputType").value;
-      document.getElementById("processing").textContent = "Analyzing...";
-      setTimeout(()=>{ // small simulated processing
-        const result = scoreText(raw, selectedType);
-        showResult(result);
-        saveCheck(result);
-        document.getElementById("processing").textContent = "";
-      }, 250);
-    }
-
-    // Quick analyze for small input
-    function runQuickCheck(){
-      const quick = document.getElementById("quickInput").value.trim();
-      if(!quick) { alert("Enter something in quick input."); return; }
-      document.getElementById("inputText").value = quick;
-      document.getElementById("inputType").value = "auto";
-      document.querySelector('.nav-item[data-target="check"]').click();
-      analyzeInput();
-    }
-
-    // scoring heuristics - simple but reasonable for demo
-    function scoreText(text, forcedType="auto"){
-      const lowered = text.toLowerCase();
-      const tokens = text.split(/\s+/).filter(Boolean);
-      let score = 8; // base
-      let reasons = [];
-
-      // detect email
-      const emailRegex = /[a-zA-Z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
-      const email = text.match(emailRegex);
-
-      // phone detection (various formats)
-      const phoneRegex = /(\+?\d{1,3})?[\s-]?\(?\d{2,4}\)?[\s-]?\d{3,4}[\s-]?\d{3,4}/;
-      const phone = text.match(phoneRegex);
-
-      // URL
-      const urlRegex = /(https?:\/\/)?(www\.)?[a-z0-9\-]+\.[a-z]{2,}(\/\S*)?/i;
-      const url = text.match(urlRegex);
-
-      // credit card (simple)
-      const ccRegex = /(?:\d[ -]*?){13,19}/;
-      const cc = text.match(ccRegex);
-
-      // sensitive keywords
-      const sensitiveKeywords = ["password","pass","pwd","ssn","social security","cvv","credit card","card number","pin","otp","one-time","bank account","account number","routing"];
-      const foundKeywords = sensitiveKeywords.filter(k => lowered.includes(k));
-
-      // personal name heuristics - capitalized words (very rough)
-      const capitalized = tokens.filter(t => /^[A-Z][a-z]{1,}/.test(t));
-
-      // heuristics accumulate score
-      if(email){ score += 28; reasons.push("Detected email address"); }
-      if(phone && phone[0].replace(/\D/g,"").length >= 7){ score += 20; reasons.push("Detected phone number"); }
-      if(url){ score += 22; reasons.push("Detected URL"); }
-      if(cc){ score += 30; reasons.push("Possible credit-card-like number"); }
-
-      if(foundKeywords.length){
-        score += Math.min(40, foundKeywords.length * 18);
-        reasons.push("Sensitive keywords: " + foundKeywords.join(", "));
-      }
-
-      if(capitalized.length >= 2 && text.length < 80){
-        score += 8; reasons.push("Likely named person (capitalized tokens)");
-      }
-
-      // length & entropy-ish heuristic (long dumps of data -> higher risk)
-      if(text.length > 120) { score += 10; reasons.push("Long text (more data)"); }
-
-      // penalty for low-risk obvious cases
-      if(!email && !phone && !url && foundKeywords.length===0 && !cc){
-        // small positive check: if contains generic safe words
-        score = Math.max(3, score - 5);
-        reasons.push("No obvious contact or sensitive tokens detected");
-      }
-
-      // clamp 0-100
-      score = Math.max(0, Math.min(100, Math.round(score)));
-
-      // determine type
-      let detectedType = forcedType === "auto" ? detectType(text) : forcedType;
-
-      // sensitivity label
-      let label = "Low", color = "var(--success)";
-      if(score > 60){ label = "High"; color = "var(--danger)"; }
-      else if(score > 30){ label = "Medium"; color = "var(--warn)"; }
-
-      // generate suggestions
-      const suggestions = generateSuggestions({score, label, email, phone, url, cc, foundKeywords, capitalized});
-
-      // meta
-      const now = new Date().toISOString();
-      return {timestamp:now, raw:text, score, label, color, reasons, suggestions, detectedType};
-    }
-
-    function detectType(text){
-      if(/[a-zA-Z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text)) return "email";
-      if(/https?:\/\/|www\./i.test(text)) return "link";
-      if(/(?:\+?\d{1,3})?[\s-]?\(?\d{2,4}\)?[\s-]?\d{3,4}[\s-]?\d{3,4}/.test(text)) return "phone";
-      if(text.length < 200) return "sms";
-      return "other";
-    }
-
-    function generateSuggestions({score,label,email,phone,url,cc,foundKeywords,capitalized}){
-      const out = [];
-      if(label === "High"){
-        out.push("Do not share this information publicly.");
-        out.push("If this is your data, change passwords and enable MFA where possible.");
-        out.push("Contact the service provider if you believe credentials were leaked.");
-      } else if(label === "Medium"){
-        out.push("Avoid posting this in public forums; limit to trusted recipients.");
-        out.push("Consider masking or redacting sensitive parts (e.g., last 4 digits only).");
-      } else {
-        out.push("Information appears low risk — still exercise caution before sharing.");
-        out.push("Do not share passwords, OTP, or full card details with anyone.");
-      }
-
-      if(email) out.push("Email detected: consider using a disposable or secondary email for public forms.");
-      if(phone) out.push("Phone number detected: avoid sharing with unknown contacts; enable carrier protections.");
-      if(url) out.push("URL detected: do not click shortened or suspicious links; verify domain carefully.");
-      if(cc) out.push("Possible card number detected: contact your issuer and monitor statements; do not send full card details.");
-      if(foundKeywords.length) out.push("Contains sensitive keywords: redact or remove before sharing.");
-
-      // unique suggestions trimming duplicates
-      return Array.from(new Set(out));
-    }
-
-    // ---------- UI: show results ----------
-    function showResult(result){
-      document.getElementById("resultBox").style.display = "block";
-      document.getElementById("scoreValue").textContent = result.score;
-      document.getElementById("scoreMeta").textContent = `Type: ${result.detectedType} • Detected: ${result.reasons.join("; ") || "—"}`;
-      const pill = document.getElementById("riskPill");
-      pill.textContent = result.label;
-      if(result.label === "High"){ pill.style.background = "var(--danger)"; }
-      else if(result.label === "Medium"){ pill.style.background = "var(--warn)"; pill.style.color="#222"; }
-      else { pill.style.background = "var(--success)"; }
-      document.getElementById("riskBar").style.width = result.score + "%";
-
-      // suggestions list
-      const sug = document.getElementById("suggestions");
-      sug.innerHTML = "";
-      result.suggestions.forEach(s => {
-        const d = document.createElement("div");
-        d.className = "chip";
-        d.textContent = "• " + s;
-        sug.appendChild(d);
-      });
-
-      // cache the lastResult for quick actions
-      window._lastResult = result;
-
-      // update sidebar & peek
-      state.last = result;
-      renderAll();
-    }
-
-    // ---------- Persistence: save checks & alerts ----------
-    function saveCheck(result){
-      state.checks.unshift(result); // newest first
-      state.stats.total = state.checks.length;
-      // update stat buckets
-      const low = state.checks.filter(c => c.label === "Low").length;
-      const med = state.checks.filter(c => c.label === "Medium").length;
-      const high = state.checks.filter(c => c.label === "High").length;
-      state.stats.low = low; state.stats.medium = med; state.stats.high = high;
-      state.last = result;
-      saveState(state);
-      renderAll();
-    }
-
-    function addToAlerts(){
-      const r = window._lastResult;
-      if(!r) { alert("No result to save as alert. Run an analysis first."); return; }
-      // basic dedupe by timestamp or raw
-      state.alerts.unshift(Object.assign({id:Date.now()}, r));
-      saveState(state);
-      renderAll();
-      alert("Alert saved.");
-    }
-
-    function clearAlerts(){
-      if(!confirm("Clear all saved alerts?")) return;
-      state.alerts = [];
-      saveState(state);
-      renderAll();
-    }
-
-    function clearHistory(){
-      if(!confirm("Clear all check history and stats?")) return;
-      state = JSON.parse(JSON.stringify(defaultState));
-      saveState(state);
-      renderAll();
-    }
-
-    function exportAlerts(){
-      const data = JSON.stringify(state.alerts, null, 2);
-      const blob = new Blob([data], {type:"application/json"});
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = "cyberguardians_alerts.json";
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    // ---------- UI helpers ----------
-    function renderAll(){
-      // stats
-      document.getElementById("stat-total").textContent = state.stats.total || 0;
-      document.getElementById("stat-high").textContent = state.stats.high || 0;
-      document.getElementById("stat-medium").textContent = state.stats.medium || 0;
-      document.getElementById("stat-low").textContent = state.stats.low || 0;
-
-      // last check
-      document.getElementById("lastCheck").textContent = state.last ? (state.last.score + " — " + state.last.label + " • " + (new Date(state.last.timestamp)).toLocaleString()) : "No checks run yet.";
-      document.getElementById("sidebar-last").textContent = state.last ? new Date(state.last.timestamp).toLocaleString() : "—";
-      document.getElementById("sidebar-top").textContent = (() => {
-        if(state.alerts.length) return state.alerts[0].label + " (" + state.alerts[0].score + ")";
-        if(state.last) return state.last.label + " ("+ state.last.score +")";
-        return "—";
-      })();
-
-      // recent alerts peek
-      const peek = document.getElementById("alertPeek");
-      peek.innerHTML = "";
-      if(state.alerts.length === 0){
-        peek.innerHTML = '<div class="muted">No alerts yet. High risk checks will appear here.</div>';
-      } else {
-        state.alerts.slice(0,4).forEach(a => {
-          const el = document.createElement("div");
-          el.className = "alert-item";
-          el.innerHTML = `<div>
-                            <div style="font-weight:700">${a.label} • ${a.score}</div>
-                            <div class="meta">${truncate(a.raw,60)}</div>
-                          </div>
-                          <div style="text-align:right">
-                            <div class="meta">${new Date(a.timestamp).toLocaleString()}</div>
-                          </div>`;
-          peek.appendChild(el);
-        });
-      }
-
-      // alerts full list
-      const alertsFull = document.getElementById("alertsFull");
-      alertsFull.innerHTML = "";
-      if(state.alerts.length===0) alertsFull.innerHTML = '<div class="muted">No saved alerts.</div>';
-      else state.alerts.forEach(a=>{
-        const el = document.createElement("div");
-        el.className = "alert-item";
-        el.innerHTML = `<div>
-                          <div style="font-weight:700">${a.label} • ${a.score}</div>
-                          <div class="meta">${truncate(a.raw,140)}</div>
-                        </div>
-                        <div style="text-align:right">
-                          <div class="meta">${new Date(a.timestamp).toLocaleString()}</div>
-                          <div style="margin-top:6px">
-                            <button class="btn ghost" onclick='removeAlert(${a.id})'>Remove</button>
-                          </div>
-                        </div>`;
-        alertsFull.appendChild(el);
-      });
-
-      // sidebar alerts (short)
-      const sidebarAlerts = document.getElementById("sidebarAlerts");
-      sidebarAlerts.innerHTML = "";
-      (state.alerts.slice(0,6)).forEach(a=>{
-        const el = document.createElement("div");
-        el.className = "alert-item";
-        el.innerHTML = `<div style="font-weight:700">${a.label} • ${a.score}</div>
-                        <div class="meta">${new Date(a.timestamp).toLocaleString()}</div>`;
-        sidebarAlerts.appendChild(el);
-      });
-      if(state.alerts.length===0) sidebarAlerts.innerHTML = '<div class="muted">No alerts</div>';
-
-      // news lists
-      renderNews();
-
-      // counters
-      renderSidebarHighlights();
-    }
-
-    function removeAlert(id){
-      if(!confirm("Remove this alert?")) return;
-      state.alerts = state.alerts.filter(a=> a.id !== id);
-      saveState(state);
-      renderAll();
-    }
-
-    function truncate(s, n=60){ return s.length > n ? s.slice(0,n-1) + "…" : s; }
-
-    // ---------- News rendering ----------
-    function renderNews(){
-      const newsList = document.getElementById("newsList");
-      const sidebarNews = document.getElementById("sidebarNews");
-      newsList.innerHTML = "";
-      sidebarNews.innerHTML = "";
-
-      NEWS.forEach(n=>{
-        const el = document.createElement("div");
-        el.className = "news-item";
-        el.innerHTML = `<h4>${n.title}</h4><p class="muted">${n.date} • ${n.summary}</p>`;
-        newsList.appendChild(el);
-
-        const s = document.createElement("div");
-        s.className = "news-item";
-        s.style.padding = "8px";
-        s.innerHTML = `<div style="font-weight:700;font-size:13px">${n.title}</div><div class="muted" style="font-size:12px">${n.date}</div>`;
-        sidebarNews.appendChild(s);
+// ---------- STATE MANAGEMENT ----------
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(defaultState));
+    
+    // Mask existing raw records if plain text existed in browser
+    if (parsed.checks && parsed.checks.length > 0) {
+      parsed.checks = parsed.checks.map(c => {
+        c.raw = maskSensitiveData(c.raw, c.detectedType);
+        return c;
       });
     }
-
-    function refreshNews(){ renderNews(); alert("News refreshed (static demo)."); }
-    function markAllRead(){ alert("All items marked read (demo)."); }
-
-    // ---------- Utilities ----------
-    function saveSample(){
-      const sample = "john.doe@example.com\nPassword: Secret123\nhttps://suspicious.example/login?token=xyz\nCard: 4111 1111 1111 1111";
-      document.getElementById("inputText").value = sample;
-      document.getElementById("inputType").value = "auto";
+    if (parsed.alerts && parsed.alerts.length > 0) {
+      parsed.alerts = parsed.alerts.map(a => {
+        a.raw = maskSensitiveData(a.raw, a.detectedType);
+        return a;
+      });
     }
-
-    function copyReport(){
-      const r = window._lastResult;
-      if(!r){ alert("No report to copy."); return; }
-      const txt = `CyberGuardians report\nScore: ${r.score} (${r.label})\nDetected: ${r.reasons.join("; ")}\nSuggestions:\n- ${r.suggestions.join("\n- ")}\n\nRaw: ${r.raw}`;
-      navigator.clipboard?.writeText(txt).then(()=> alert("Report copied to clipboard."), ()=> alert("Copy failed."));
+    if (parsed.last) {
+      parsed.last.raw = maskSensitiveData(parsed.last.raw, parsed.last.detectedType);
     }
+    return parsed;
+  } catch (e) {
+    console.warn("Storage load error", e);
+    return JSON.parse(JSON.stringify(defaultState));
+  }
+}
 
-    function removeAllChildren(el){ while(el.firstChild) el.removeChild(el.firstChild); }
+function saveState(s) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  } catch (e) {
+    console.warn("Storage save error", e);
+  }
+}
 
-    // small UI highlight rendering (updates nav counts if needed)
-    function renderSidebarHighlights(){
-      // we could add badges or visual hints here in future
+// ---------- CUSTOM TOAST NOTIFICATION ----------
+function showToast(message, type = "info") {
+  const container = document.getElementById("toast-container");
+  if (!container) return;
+
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+
+  const icon = document.createElement("span");
+  icon.style.display = "inline-flex";
+  if (type === "success") {
+    icon.innerHTML = `<svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+    icon.style.color = "var(--success)";
+  } else if (type === "error") {
+    icon.innerHTML = `<svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>`;
+    icon.style.color = "var(--danger)";
+  } else {
+    icon.innerHTML = `<svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+    icon.style.color = "var(--accent-1)";
+  }
+  toast.appendChild(icon);
+
+  const textSpan = document.createElement("span");
+  textSpan.textContent = message;
+  toast.appendChild(textSpan);
+
+  const closeBtn = document.createElement("button");
+  closeBtn.className = "toast-close";
+  closeBtn.innerHTML = "&times;";
+  closeBtn.addEventListener("click", () => {
+    toast.style.animation = "toastOut 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards";
+    setTimeout(() => { toast.remove(); }, 300);
+  });
+  toast.appendChild(closeBtn);
+
+  container.appendChild(toast);
+
+  // Auto-remove
+  setTimeout(() => {
+    if (toast.parentNode) {
+      toast.style.animation = "toastOut 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards";
+      setTimeout(() => { toast.remove(); }, 300);
     }
+  }, 4000);
+}
 
-    // allow quick removing via global
-    window.removeAlert = removeAlert;
+// ---------- UI NAVIGATION ----------
+function navTo(e) {
+  let target;
+  if (e && e.currentTarget) {
+    target = e.currentTarget.dataset.target;
+  } else if (typeof e === "string") {
+    target = e;
+  } else {
+    target = "dashboard";
+  }
 
-    // initial render
-    renderAll();
+  document.querySelectorAll(".nav-item").forEach(n => {
+    n.classList.toggle("active", n.dataset.target === target);
+  });
+  document.querySelectorAll(".view").forEach(v => {
+    v.style.display = "none";
+  });
 
-    // accessibility: allow Enter key on quick input
-    document.getElementById("quickInput").addEventListener("keydown", function(e){
-      if(e.key === "Enter") { e.preventDefault(); runQuickCheck(); }
-    });
+  const el = document.getElementById("view-" + target);
+  if (el) {
+    el.style.display = "block";
+    el.style.animation = "fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards";
+  }
 
-    // Expose some functions for console debugging (dev)
-    window.CG = {
-      state, saveState, scoreText, analyzeInput, addToAlerts, exportAlerts
-    };
+  // Handle Hash Location
+  history.replaceState(null, '', '#' + target);
+  renderAll();
+}
+
+function enterDashboard() {
+  document.getElementById("homepage").style.display = "none";
+  document.getElementById("dashboard-section").style.display = "grid";
+  navTo("dashboard");
+}
+
+// ---------- LOGO LOADER ----------
+function initLogo() {
+  const img = document.getElementById("brandLogo");
+  const fallback = document.getElementById("logoFallback");
+
+  if (!img || !fallback) return;
+
+  img.addEventListener("load", () => {
+    img.style.display = "block";
+    fallback.style.display = "none";
+  });
+
+  img.addEventListener("error", () => {
+    img.style.display = "none";
+    fallback.style.display = "block";
+  });
+
+  if (img.complete) {
+    if (img.naturalWidth > 0) {
+      img.style.display = "block";
+      fallback.style.display = "none";
+    } else {
+      img.style.display = "none";
+      fallback.style.display = "block";
+    }
+  }
+}
+
+// ---------- THREAT HEURISTICS SCAN ENGINE ----------
+function scoreText(text, forcedType = "auto") {
+  const lowered = text.toLowerCase();
+  const tokens = text.split(/\s+/).filter(Boolean);
+  let score = 8; // base risk score
+  let reasons = [];
+
+  // Detect core categories
+  const emailRegex = /[a-zA-Z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
+  const email = text.match(emailRegex);
+
+  const phoneRegex = /(\+?\d{1,3})?[\s-]?\(?\d{2,4}\)?[\s-]?\d{3,4}[\s-]?\d{3,4}/;
+  const phone = text.match(phoneRegex);
+
+  const urlRegex = /(https?:\/\/)?(www\.)?[a-z0-9\-]+\.[a-z]{2,}(\/\S*)?/i;
+  const url = text.match(urlRegex);
+
+  const ccRegex = /(?:\d[ -]*?){13,19}/;
+  const cc = text.match(ccRegex);
+
+  // Check keywords
+  const sensitiveKeywords = [
+    "password", "pass", "pwd", "ssn", "social security", "cvv", "credit card", 
+    "card number", "pin", "otp", "one-time", "bank account", "account number", "routing"
+  ];
+  const foundKeywords = sensitiveKeywords.filter(k => lowered.includes(k));
+
+  const capitalized = tokens.filter(t => /^[A-Z][a-z]{1,}/.test(t));
+
+  // Risk weighting logic
+  if (email) { score += 28; reasons.push("Email address matched"); }
+  if (phone && phone[0].replace(/\D/g, "").length >= 7) { score += 20; reasons.push("Phone details matching"); }
+  if (url) { score += 22; reasons.push("Link address pattern"); }
+  if (cc) { score += 30; reasons.push("Possible credit card credentials"); }
+
+  if (foundKeywords.length) {
+    score += Math.min(40, foundKeywords.length * 18);
+    reasons.push("Critical labels: " + foundKeywords.join(", "));
+  }
+
+  if (capitalized.length >= 2 && text.length < 80) {
+    score += 8; reasons.push("Capitalized identity indicators");
+  }
+
+  if (text.length > 120) {
+    score += 10; reasons.push("Voluminous string values");
+  }
+
+  // Penalize clean entries
+  if (!email && !phone && !url && foundKeywords.length === 0 && !cc) {
+    score = Math.max(3, score - 5);
+    reasons.push("No explicit identifiers verified");
+  }
+
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  let detectedType = forcedType === "auto" ? detectType(text) : forcedType;
+
+  // Compile warning labels & suggestions
+  let label = "Low", color = "var(--success)";
+  if (score > 60) {
+    label = "High";
+    color = "var(--danger)";
+  } else if (score > 30) {
+    label = "Medium";
+    color = "var(--warn)";
+  }
+
+  const suggestions = generateSuggestions({ score, label, email, phone, url, cc, foundKeywords });
+  const now = new Date().toISOString();
+
+  // Mask user inputs before saving
+  const maskedText = maskSensitiveData(text, detectedType);
+
+  return {
+    timestamp: now,
+    raw: maskedText,
+    score,
+    label,
+    color,
+    reasons,
+    suggestions,
+    detectedType
+  };
+}
+
+function detectType(text) {
+  if (/[a-zA-Z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text)) return "email";
+  if (/https?:\/\/|www\./i.test(text)) return "link";
+  if (/(?:\+?\d{1,3})?[\s-]?\(?\d{2,4}\)?[\s-]?\d{3,4}[\s-]?\d{3,4}/.test(text)) return "phone";
+  if (text.length < 200) return "sms";
+  return "other";
+}
+
+function generateSuggestions({ score, label, email, phone, url, cc, foundKeywords }) {
+  const suggestions = [];
+
+  if (label === "High") {
+    suggestions.push("Highly sensitive values detected. Avoid distributing this data.");
+    suggestions.push("Rotate exposed passwords and enable active Authenticator/MFA protocols.");
+    suggestions.push("Lodge support tickets if card data or SSNs are suspected of leakage.");
+  } else if (label === "Medium") {
+    suggestions.push("Exercise sharing caution; restrict exposure limits to trusted hosts.");
+    suggestions.push("Consider masking or redacting sensitive portions before sharing.");
+  } else {
+    suggestions.push("No critical exposures identified, but check source authenticity before copying.");
+  }
+
+  if (email) suggestions.push("Substitute personal emails with aliases on public systems.");
+  if (phone) suggestions.push("Configure carrier lock codes to suppress SIM swap takeovers.");
+  if (url) suggestions.push("Avoid shortened links and verify domain registers before logging in.");
+  if (cc) suggestions.push("Card pattern detected: block cards if this occurred on external sites.");
+  if (foundKeywords.length) suggestions.push("Contains sensitive identifiers: scrub values clean before transfer.");
+
+  return Array.from(new Set(suggestions));
+}
+
+// ---------- UI CONTROLLER & RENDERING ----------
+function analyzeInput() {
+  const raw = document.getElementById("inputText").value.trim();
+  if (!raw) {
+    showToast("Please enter an email, link, message, or card details to inspect.", "error");
+    return;
+  }
+  const selectedType = document.getElementById("inputType").value;
+  const processing = document.getElementById("processing");
+  processing.textContent = "Assessing Risk...";
+
+  setTimeout(() => {
+    const result = scoreText(raw, selectedType);
+    showResult(result);
+    saveCheck(result);
+    processing.textContent = "";
+    showToast("Assessment score generated successfully.", "success");
+  }, 250);
+}
+
+function runQuickCheck() {
+  const val = document.getElementById("quickInput").value.trim();
+  if (!val) {
+    showToast("Enter a query value in the input field.", "error");
+    return;
+  }
+  document.getElementById("inputText").value = val;
+  document.getElementById("inputType").value = "auto";
   
+  navTo("check");
+  analyzeInput();
+}
+
+function showResult(result) {
+  document.getElementById("resultBox").style.display = "block";
+  document.getElementById("scoreValue").textContent = result.score;
+  
+  // Cleanly display metadata without XSS vulnerability
+  const metaWrap = document.getElementById("scoreMeta");
+  metaWrap.textContent = "";
+  
+  const boldType = document.createElement("strong");
+  boldType.textContent = result.detectedType.toUpperCase();
+  metaWrap.appendChild(boldType);
+  
+  const spanDetails = document.createElement("span");
+  spanDetails.textContent = ` • Exposure Indicators: ${result.reasons.join("; ") || "None found"}`;
+  metaWrap.appendChild(spanDetails);
+
+  // Update Circular Gauge & Falls Back Linear Bar
+  const pill = document.getElementById("riskPill");
+  pill.textContent = result.label;
+  pill.style.color = result.color;
+
+  const bar = document.getElementById("riskBar");
+  if (bar) {
+    bar.style.width = result.score + "%";
+    bar.style.background = result.color;
+  }
+
+  const gaugeFill = document.getElementById("gaugeFill");
+  if (gaugeFill) {
+    const circumference = 2 * Math.PI * 40; // 251.2
+    const offset = circumference - (result.score / 100) * circumference;
+    gaugeFill.style.strokeDashoffset = offset;
+    gaugeFill.style.stroke = result.color;
+  }
+
+  // Suggestions List Rendering (TextContent protected)
+  const sugList = document.getElementById("suggestions");
+  sugList.innerHTML = "";
+  result.suggestions.forEach(s => {
+    const chip = document.createElement("div");
+    chip.className = "suggestion-chip";
+    chip.textContent = s;
+    sugList.appendChild(chip);
+  });
+
+  window._lastResult = result;
+  state.last = result;
+  renderAll();
+}
+
+function saveCheck(result) {
+  state.checks.unshift(result);
+  state.stats.total = state.checks.length;
+  
+  const lowCount = state.checks.filter(c => c.label === "Low").length;
+  const medCount = state.checks.filter(c => c.label === "Medium").length;
+  const highCount = state.checks.filter(c => c.label === "High").length;
+  
+  state.stats.low = lowCount;
+  state.stats.medium = medCount;
+  state.stats.high = highCount;
+  state.last = result;
+  saveState(state);
+}
+
+function addToAlerts() {
+  const result = window._lastResult;
+  if (!result) {
+    showToast("Evaluate an entry first before saving.", "error");
+    return;
+  }
+  
+  // Prevent duplicate alert stamps
+  const exists = state.alerts.some(a => a.raw === result.raw && a.score === result.score);
+  if (exists) {
+    showToast("This vulnerability is already logged.", "info");
+    return;
+  }
+
+  state.alerts.unshift(Object.assign({ id: Date.now() }, result));
+  saveState(state);
+  renderAll();
+  showToast("Vulnerability logged in Saved Alerts.", "success");
+}
+
+function removeAlert(id) {
+  state.alerts = state.alerts.filter(a => a.id !== id);
+  saveState(state);
+  renderAll();
+  showToast("Alert entry removed.", "info");
+}
+
+function clearAlerts() {
+  if (state.alerts.length === 0) {
+    showToast("No active alerts to wipe.", "info");
+    return;
+  }
+  if (!confirm("Wipe all locally saved alerts?")) return;
+  state.alerts = [];
+  saveState(state);
+  renderAll();
+  showToast("Alert records cleared.", "success");
+}
+
+function clearHistory() {
+  if (state.checks.length === 0 && !state.last) {
+    showToast("History is already empty.", "info");
+    return;
+  }
+  if (!confirm("Wipe local check history and counter statistics?")) return;
+  state = JSON.parse(JSON.stringify(defaultState));
+  saveState(state);
+  renderAll();
+  showToast("Historical data cleared.", "success");
+}
+
+function exportAlerts() {
+  if (state.alerts.length === 0) {
+    showToast("No alert entries found to export.", "error");
+    return;
+  }
+  try {
+    const dataStr = JSON.stringify(state.alerts, null, 2);
+    const blob = new Blob([dataStr], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cyberguardians_exposure_alerts_${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Vulnerability log exported successfully.", "success");
+  } catch (e) {
+    showToast("Failed to compile export document.", "error");
+  }
+}
+
+// ---------- STATIC NEWS & SIDEBAR RENDERS ----------
+function renderNews() {
+  const newsList = document.getElementById("newsList");
+  const sidebarNews = document.getElementById("sidebarNews");
+  
+  if (!newsList || !sidebarNews) return;
+
+  newsList.innerHTML = "";
+  sidebarNews.innerHTML = "";
+
+  NEWS.forEach(n => {
+    // News Card inside core view
+    const item = document.createElement("div");
+    item.className = "news-item";
+
+    const h4 = document.createElement("h4");
+    h4.textContent = n.title;
+    item.appendChild(h4);
+
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = `${n.date} • ${n.summary}`;
+    item.appendChild(p);
+
+    newsList.appendChild(item);
+
+    // News entry inside sidebar stack
+    const sItem = document.createElement("div");
+    sItem.className = "news-item";
+    sItem.style.padding = "10px";
+    sItem.style.border = "none";
+    sItem.style.background = "rgba(255,255,255,0.01)";
+
+    const sTitle = document.createElement("div");
+    sTitle.style.fontWeight = "700";
+    sTitle.style.fontSize = "12px";
+    sTitle.style.color = "#fff";
+    sTitle.style.marginBottom = "4px";
+    sTitle.textContent = n.title;
+    sItem.appendChild(sTitle);
+
+    const sDate = document.createElement("div");
+    sDate.className = "muted";
+    sDate.style.fontSize = "11px";
+    sDate.textContent = n.date;
+    sItem.appendChild(sDate);
+
+    sidebarNews.appendChild(sItem);
+  });
+}
+
+function refreshNews() {
+  renderNews();
+  showToast("Threat advisory feeds updated.", "success");
+}
+
+function markAllRead() {
+  showToast("Marked all threat feeds as read.", "success");
+}
+
+function saveSample() {
+  const sampleText = "user.identity@domain.com\npassword: CredentialSecret123\nhttps://portal-authenticator.secure/check?auth=8847ff1a\nCard: 4111-2222-3333-4444";
+  document.getElementById("inputText").value = sampleText;
+  document.getElementById("inputType").value = "auto";
+  showToast("Sample threat template imported.", "info");
+}
+
+function copyReport() {
+  const r = window._lastResult;
+  if (!r) {
+    showToast("No active assessment to copy.", "error");
+    return;
+  }
+  const reportString = `[CyberGuardians Risk Assessment]
+Exposure Rating: ${r.score}/100 [${r.label}]
+Target Category: ${r.detectedType.toUpperCase()}
+Exposure Reasons: ${r.reasons.join(", ") || "No credentials matches"}
+Remediation suggestions:
+${r.suggestions.map(s => `- ${s}`).join("\n")}
+
+Masked Content: ${r.raw}`;
+
+  navigator.clipboard?.writeText(reportString).then(
+    () => showToast("Risk assessment copied to clipboard.", "success"),
+    () => showToast("Clipboard access rejected.", "error")
+  );
+}
+
+// ---------- RENDER REFRESH MASTER ----------
+function renderAll() {
+  // Counters
+  document.getElementById("stat-total").textContent = state.stats.total || 0;
+  document.getElementById("stat-high").textContent = state.stats.high || 0;
+  document.getElementById("stat-medium").textContent = state.stats.medium || 0;
+  document.getElementById("stat-low").textContent = state.stats.low || 0;
+
+  // Last check indicators
+  const lastCheckText = document.getElementById("lastCheck");
+  if (state.last) {
+    lastCheckText.textContent = `${state.last.score}/100 — ${state.last.label} • ${new Date(state.last.timestamp).toLocaleString()}`;
+    document.getElementById("sidebar-last").textContent = new Date(state.last.timestamp).toLocaleTimeString();
+  } else {
+    lastCheckText.textContent = "No checks run yet.";
+    document.getElementById("sidebar-last").textContent = "—";
+  }
+
+  // Top Risk Level Text
+  document.getElementById("sidebar-top").textContent = (() => {
+    if (state.alerts.length) return `${state.alerts[0].label} (${state.alerts[0].score})`;
+    if (state.last) return `${state.last.label} (${state.last.score})`;
+    return "—";
+  })();
+
+  // 1. Alerts Peek Render (XSS Clean)
+  const peek = document.getElementById("alertPeek");
+  peek.innerHTML = "";
+  if (state.alerts.length === 0) {
+    peek.textContent = "No current warnings flagged.";
+  } else {
+    state.alerts.slice(0, 3).forEach(a => {
+      const item = document.createElement("div");
+      item.className = "alert-item";
+      
+      const details = document.createElement("div");
+      
+      const labelBadge = document.createElement("div");
+      labelBadge.className = `alert-badge ${a.label.toLowerCase()}`;
+      labelBadge.textContent = `${a.label} • ${a.score}`;
+      details.appendChild(labelBadge);
+      
+      const snippet = document.createElement("div");
+      snippet.className = "meta";
+      snippet.style.marginTop = "4px";
+      snippet.textContent = truncate(a.raw, 45);
+      details.appendChild(snippet);
+      
+      item.appendChild(details);
+      
+      const timeStr = document.createElement("div");
+      timeStr.className = "meta";
+      timeStr.style.fontSize = "10px";
+      timeStr.textContent = new Date(a.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      item.appendChild(timeStr);
+
+      peek.appendChild(item);
+    });
+  }
+
+  // 2. Full Alerts View Render (XSS Clean)
+  const alertsFull = document.getElementById("alertsFull");
+  alertsFull.innerHTML = "";
+  if (state.alerts.length === 0) {
+    const emptyMsg = document.createElement("div");
+    emptyMsg.className = "muted";
+    emptyMsg.textContent = "No saved exposures in current index.";
+    alertsFull.appendChild(emptyMsg);
+  } else {
+    state.alerts.forEach(a => {
+      const el = document.createElement("div");
+      el.className = "alert-item";
+      
+      const details = document.createElement("div");
+      details.className = "alert-item-content";
+      
+      const badge = document.createElement("span");
+      badge.className = `alert-badge ${a.label.toLowerCase()}`;
+      badge.textContent = `${a.label} • ${a.score}`;
+      details.appendChild(badge);
+      
+      const textVal = document.createElement("div");
+      textVal.className = "title";
+      textVal.textContent = truncate(a.raw, 120);
+      details.appendChild(textVal);
+      
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = new Date(a.timestamp).toLocaleString();
+      details.appendChild(meta);
+      
+      const actions = document.createElement("div");
+      actions.className = "alert-item-right";
+      
+      const removeBtn = document.createElement("button");
+      removeBtn.className = "btn ghost";
+      removeBtn.style.padding = "6px 12px";
+      removeBtn.style.fontSize = "12px";
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", () => removeAlert(a.id));
+      actions.appendChild(removeBtn);
+      
+      el.appendChild(details);
+      el.appendChild(actions);
+      alertsFull.appendChild(el);
+    });
+  }
+
+  // 3. Sidebar mini alert panel (XSS Clean)
+  const sidebarAlerts = document.getElementById("sidebarAlerts");
+  sidebarAlerts.innerHTML = "";
+  if (state.alerts.length === 0) {
+    sidebarAlerts.textContent = "No log alerts.";
+  } else {
+    state.alerts.slice(0, 4).forEach(a => {
+      const el = document.createElement("div");
+      el.className = "alert-item";
+      el.style.padding = "8px";
+      el.style.fontSize = "12px";
+      
+      const info = document.createElement("div");
+      info.style.fontWeight = "700";
+      info.textContent = `${a.label} • ${a.score}`;
+      el.appendChild(info);
+      
+      const timeStr = document.createElement("div");
+      timeStr.className = "meta";
+      timeStr.style.fontSize = "10px";
+      timeStr.textContent = new Date(a.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      el.appendChild(timeStr);
+      
+      sidebarAlerts.appendChild(el);
+    });
+  }
+
+  renderNews();
+}
+
+function truncate(s, n = 60) {
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}
+
+// ---------- SECURE EVENT INITIALIZATION (No Inline HTML) ----------
+document.addEventListener("DOMContentLoaded", () => {
+  // Bind Nav Items
+  document.querySelectorAll(".nav-item").forEach(item => {
+    item.addEventListener("click", navTo);
+  });
+
+  // Home Page Entering
+  const enterBtn = document.getElementById("enterDashboardBtn");
+  if (enterBtn) enterBtn.addEventListener("click", enterDashboard);
+
+  // Quick scan panel
+  const quickBtn = document.getElementById("quickCheckBtn");
+  if (quickBtn) quickBtn.addEventListener("click", runQuickCheck);
+
+  const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+  if (clearHistoryBtn) clearHistoryBtn.addEventListener("click", clearHistory);
+
+  // Main scan panel
+  const analyzeBtn = document.getElementById("analyzeBtn");
+  if (analyzeBtn) analyzeBtn.addEventListener("click", analyzeInput);
+
+  const sampleBtn = document.getElementById("insertSampleBtn");
+  if (sampleBtn) sampleBtn.addEventListener("click", saveSample);
+
+  const copyReportBtn = document.getElementById("copyReportBtn");
+  if (copyReportBtn) copyReportBtn.addEventListener("click", copyReport);
+
+  const saveAlertBtn = document.getElementById("saveAlertBtn");
+  if (saveAlertBtn) saveAlertBtn.addEventListener("click", addToAlerts);
+
+  // Alerts configuration
+  const clearAlertsBtn = document.getElementById("clearAlertsBtn");
+  if (clearAlertsBtn) clearAlertsBtn.addEventListener("click", clearAlerts);
+
+  const exportAlertsBtn = document.getElementById("exportAlertsBtn");
+  if (exportAlertsBtn) exportAlertsBtn.addEventListener("click", exportAlerts);
+
+  // Sidebar controls
+  const markReadBtn = document.getElementById("sidebarMarkReadBtn");
+  if (markReadBtn) markReadBtn.addEventListener("click", markAllRead);
+
+  const refreshBtn = document.getElementById("sidebarRefreshBtn");
+  if (refreshBtn) refreshBtn.addEventListener("click", refreshNews);
+
+  // Accessibility: Enter Key on Quick Input
+  const quickInput = document.getElementById("quickInput");
+  if (quickInput) {
+    quickInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runQuickCheck();
+      }
+    });
+  }
+
+  // Load state and startup views based on URL hash
+  initLogo();
+  renderAll();
+
+  const hash = location.hash.replace('#', '') || 'dashboard';
+  const matchingNav = document.querySelector(`.nav-item[data-target="${hash}"]`);
+  if (matchingNav && hash !== "dashboard") {
+    // If URL hash was direct view link, enter app view
+    document.getElementById("homepage").style.display = "none";
+    document.getElementById("dashboard-section").style.display = "grid";
+    matchingNav.click();
+  }
+});
+
+// Dev exposure
+window.CG = {
+  state, scoreText, showToast, navTo, addToAlerts, exportAlerts
+};

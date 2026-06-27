@@ -2,284 +2,308 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CyberGuardians — Leak Checker</title>
   <meta name="description" content="CyberGuardians — quick leak scoring & sensitivity checker (demo). Single-file HTML with embedded CSS + JS." />
-
   <link rel="stylesheet" href="style.css" />
   <script src="script.js" defer></script>
 </head>
 <body>
   <div class="app" id="appRoot">
+    <!-- Sidebar Navigation -->
     <aside class="sidebar" aria-label="Sidebar">
       <div class="brand">
         <div class="logo" id="logoWrap" title="CyberGuardians logo">
-          <img id="brandLogo" src="CG logo.jpg" alt="logo"
-     style="width:100%; height:100%; object-fit:cover; border-radius:10px;
-            display:block; box-shadow:0 4px 12px rgba(0,0,0,0.3);
-            transition:transform 0.3s ease, opacity 0.3s ease;">
-
-          <svg id="logoFallback" viewBox="0 0 100 100" style="width:26px;height:26px;">
+          <img id="brandLogo" src="CG logo.jpg" alt="logo">
+          <svg id="logoFallback" viewBox="0 0 100 100">
             <defs>
-              <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ff7433"/><stop offset="1" stop-color="#ff4b2b"/></linearGradient>
+              <linearGradient id="g1" x1="0" x2="1">
+                <stop offset="0" stop-color="#ff7433"/>
+                <stop offset="1" stop-color="#ff4b2b"/>
+              </linearGradient>
             </defs>
             <rect width="100" height="100" rx="16" fill="url(#g1)"></rect>
-            <text x="50" y="60" text-anchor="middle" font-size="46" fill="#fff" font-family="Inter,Arial">CG</text>
+            <text x="50" y="60" text-anchor="middle" font-size="46" fill="#fff" font-family="Inter,Arial" font-weight="bold">CG</text>
           </svg>
+        </div>
+        <div>
+          <h1>CyberGuardians</h1>
+          <p>Leak Risk Assessment</p>
         </div>
       </div>
 
       <nav class="left-nav" id="mainNav" aria-label="Main navigation">
-        <div class="nav-item active" data-target="dashboard" onclick="navTo(event)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zM13 21h8V11h-8v10zm0-18v6h8V3h-8z" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="nav-item active" data-target="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zM13 21h8V11h-8v10zm0-18v6h8V3h-8z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <div>Dashboard</div>
         </div>
-        <div class="nav-item" data-target="check" onclick="navTo(event)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2v20M2 12h20" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="nav-item" data-target="check">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2v20M2 12h20" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <div>Leak Checker</div>
         </div>
-        <div class="nav-item" data-target="alerts" onclick="navTo(event)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8a6 6 0 10-12 0v5l-2 2h16l-2-2V8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="nav-item" data-target="alerts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8a6 6 0 10-12 0v5l-2 2h16l-2-2V8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <div>Alerts</div>
         </div>
-        <div class="nav-item" data-target="news" onclick="navTo(event)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15V6a2 2 0 00-2-2H7L3 6v9a2 2 0 002 2h14a2 2 0 002-2zM7 10h10" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="nav-item" data-target="news">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15V6a2 2 0 00-2-2H7L3 6v9a2 2 0 002 2h14a2 2 0 002-2zM7 10h10" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <div>News</div>
         </div>
-        <div class="nav-item" data-target="future" onclick="navTo(event)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2l3 7 7 .5-5.5 4 2 7.5L12 18l-7.5 3 2-7.5L1 9.5 8 9 12 2z" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <div>Future (Chrome Ext.)</div>
+        <div class="nav-item" data-target="future">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2l3 7 7 .5-5.5 4 2 7.5L12 18l-7.5 3 2-7.5L1 9.5 8 9 12 2z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div>Future Scope</div>
         </div>
       </nav>
 
-      <div class="footer muted">
-        <div>Local demo • data stored in browser</div>
-        <div style="margin-top:6px;font-size:11px">Made with ❤️ for CyberGuardians</div>
+      <div class="footer">
+        <div>Local Demo Console</div>
+        <div class="muted">Data stored in local browser</div>
       </div>
     </aside>
 
+    <!-- Main View Content -->
     <main class="content" role="main">
       <!-- HOMEPAGE -->
       <div id="homepage" class="homepage-container">
         <div class="homepage-title">CyberGuardians</div>
-        <div class="homepage-tagline">Check your email, SMS, links, and other sensitive data for leaks.</div>
+        <div class="homepage-tagline">Evaluate the privacy and exposure risk of emails, phone numbers, credentials, and links instantly.</div>
 
         <div class="feature-row">
           <div class="feature-card">
             <h3>Leak Scoring</h3>
-            <p>Instantly check emails, links, or messages for potential data leaks.</p>
+            <p>Paste text data to calculate instant compromise score, analyzing entropy, keywords and leak exposure risk.</p>
           </div>
           <div class="feature-card">
-            <h3>Alerts & History</h3>
-            <p>Track high-risk alerts and review your previous checks anytime.</p>
+            <h3>Exposure Log</h3>
+            <p>Save reports and security warnings locally. Export high-risk alerts to standard JSON logs.</p>
           </div>
           <div class="feature-card">
             <h3>Chrome Extension</h3>
-            <p>Future scope: browser extension to detect sensitive data while browsing.</p>
+            <p>Planned integrations for seamless browser form protection and real-time credential screening.</p>
           </div>
         </div>
 
-        <button class="enter-dashboard-btn" onclick="enterDashboard()">Enter Dashboard</button>
+        <button class="btn enter-dashboard-btn" id="enterDashboardBtn">Enter Dashboard</button>
       </div>
 
-      <!-- DASHBOARD + OTHER VIEWS -->
-      <section id="dashboard-section" style="display:none;">
-        <!-- Dashboard view (default) -->
-        <div id="view-dashboard" class="card view">
-          <h2>Dashboard</h2>
-          <p class="muted">Quick overview of checks, recent alerts, and risk distribution.</p>
-          <div style="margin-top:12px" class="stat-grid">
-            <div class="stat">
-              <h3>Total checks</h3>
-              <p id="stat-total">0</p>
-              <div class="muted" style="margin-top:6px;font-size:12px">Since you opened the app</div>
+      <!-- DASHBOARD + VIEW PANELS SECTION -->
+      <section id="dashboard-section">
+        <!-- View Cards Column -->
+        <div class="view-area">
+          
+          <!-- Dashboard Overview Panel -->
+          <div id="view-dashboard" class="card view">
+            <h2>Dashboard</h2>
+            <p class="muted">Summary of leak checks, threat metrics, and browser state.</p>
+            
+            <div class="stat-grid">
+              <div class="stat">
+                <h3>Total Checks</h3>
+                <p id="stat-total">0</p>
+                <div class="muted" style="margin-top:6px;font-size:11px">Session checks run</div>
+              </div>
+              <div class="stat" style="border-color: rgba(239, 68, 68, 0.2)">
+                <h3>High Risk</h3>
+                <p id="stat-high" style="color: var(--danger)">0</p>
+                <div class="muted" style="margin-top:6px;font-size:11px">Immediate actions required</div>
+              </div>
+              <div class="stat" style="border-color: rgba(245, 158, 11, 0.2)">
+                <h3>Medium Risk</h3>
+                <p id="stat-medium" style="color: var(--warn)">0</p>
+                <div class="muted" style="margin-top:6px;font-size:11px">Sharing caution advised</div>
+              </div>
+              <div class="stat" style="border-color: rgba(16, 185, 129, 0.2)">
+                <h3>Low Risk</h3>
+                <p id="stat-low" style="color: var(--success)">0</p>
+                <div class="muted" style="margin-top:6px;font-size:11px">Safe general markers</div>
+              </div>
             </div>
-            <div class="stat">
-              <h3>High risk</h3>
-              <p id="stat-high">0</p>
-              <div class="muted" style="margin-top:6px;font-size:12px">Requires immediate attention</div>
-            </div>
-            <div class="stat">
-              <h3>Medium risk</h3>
-              <p id="stat-medium">0</p>
-              <div class="muted" style="margin-top:6px;font-size:12px">Be careful sharing</div>
-            </div>
-            <div class="stat">
-              <h3>Low risk</h3>
-              <p id="stat-low">0</p>
-              <div class="muted" style="margin-top:6px;font-size:12px">Generally safe</div>
-            </div>
-          </div>
 
-          <div style="margin-top:16px; display:flex; gap:12px; align-items:flex-start;">
-            <div style="flex:1;">
-              <div class="card small">
-                <h3 style="margin:0 0 8px 0">Quick check</h3>
-                <p class="muted" style="margin:0 0 12px 0">Paste an email, a phone number, a short SMS or a link to get a leak score.</p>
-                <div style="display:flex;flex-direction:column;gap:8px;">
-                  <input id="quickInput" type="text" placeholder="e.g. john.doe@example.com  OR  https://suspicious.link" />
-                  <div style="display:flex;gap:8px;">
-                    <button class="btn" onclick="runQuickCheck()">Analyze</button>
-                    <button class="btn ghost" onclick="clearHistory()">Clear history</button>
+            <div class="dashboard-columns">
+              <div class="dashboard-main-col">
+                <div class="card small">
+                  <h3 style="margin-bottom: 8px;">Quick Threat Assessment</h3>
+                  <p class="muted" style="margin-bottom: 16px;">Paste an email, telephone number, message copy, or links to analyze exposure values.</p>
+                  
+                  <div style="display:flex; flex-direction:column; gap:10px;">
+                    <input id="quickInput" type="text" placeholder="e.g. user@domain.com OR https://suspicious-leak.url" />
+                    <div style="display:flex; gap:10px;">
+                      <button class="btn" id="quickCheckBtn">Analyze Input</button>
+                      <button class="btn ghost" id="clearHistoryBtn">Clear History</button>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div class="card small" style="margin-top:12px;">
-                <h3 style="margin:0 0 8px 0">Last check</h3>
-                <div id="lastCheck" class="muted">No checks run yet.</div>
-              </div>
-            </div>
-
-            <div style="width:320px;">
-              <div class="card small">
-                <h3 style="margin:0 0 8px 0">Recent alerts</h3>
-                <div id="alertPeek" class="alerts-list muted">
-                  <div class="muted">No alerts yet. High risk checks will appear here.</div>
+                <div class="card small">
+                  <h3 style="margin-bottom: 8px;">Last Threat Scan</h3>
+                  <div id="lastCheck" class="muted">No assessments run during this session.</div>
                 </div>
               </div>
 
-              <div class="card small" style="margin-top:12px;">
-                <h3 style="margin:0 0 8px 0">Notes</h3>
-                <p class="muted" style="margin:0">This is a demo, client-side only. Replace with server-side intelligence, threat feeds, or a Chrome extension backend later.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Leak Checker view -->
-        <div id="view-check" class="card view" style="display:none;">
-          <h2>Leak Checker</h2>
-          <p class="muted">Enter any text: email address, SMS text, phone number, or link. We'll analyze and return a leak score + suggestions.</p>
-          <div style="margin-top:12px">
-            <label class="muted">Input</label>
-            <textarea id="inputText" placeholder="Paste an email, message, link, phone number, or any text here..."></textarea>
-            <div class="controls">
-              <select id="inputType" style="max-width:160px;">
-                <option value="auto">Auto-detect</option>
-                <option value="email">Email</option>
-                <option value="sms">SMS / Message</option>
-                <option value="link">Link / URL</option>
-                <option value="phone">Phone number</option>
-                <option value="other">Other</option>
-              </select>
-              <button class="btn" id="analyzeBtn" onclick="analyzeInput()">Generate Leak Score</button>
-              <button class="btn ghost" onclick="saveSample()">Insert sample</button>
-              <div style="margin-left:auto" class="muted" id="processing" aria-live="polite"></div>
-            </div>
-
-            <div id="resultBox" class="result" style="display:none;">
-              <div class="score">
-                <div>
-                  <div class="big" id="scoreValue">0</div>
-                  <div class="muted" id="scoreMeta">Type: — • Detected: —</div>
-                </div>
-                <div style="margin-left:auto; text-align:right">
-                  <div id="riskPill" class="risk-pill">—</div>
-                  <div style="margin-top:8px; width:260px">
-                    <div class="bar"><i id="riskBar"></i></div>
+              <div class="dashboard-side-col">
+                <div class="card small">
+                  <h3 style="margin-bottom: 8px;">Recent Threats Logged</h3>
+                  <div id="alertPeek" class="alerts-list muted">
+                    <div class="muted">No current active alerts. High risk assessments will populate here.</div>
                   </div>
                 </div>
-              </div>
-              <div class="suggestions" id="suggestions"></div>
-              <div style="margin-top:8px; display:flex; gap:8px;">
-                <button class="btn ghost" onclick="copyReport()">Copy report</button>
-                <button class="btn" onclick="addToAlerts()">Save alert</button>
+
+                <div class="card small">
+                  <h3 style="margin-bottom: 8px;">Security Note</h3>
+                  <p class="muted" style="line-height: 1.5;">This interface operates strictly on browser-local variables. Integrate production APIs, external credential datasets, and backend threat checking routines to verify production-grade leaks.</p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Alerts full view -->
-        <div id="view-alerts" class="card view" style="display:none;">
-          <h2>Alerts</h2>
-          <p class="muted">Saved alerts — high-risk findings you might want to review later.</p>
-          <div style="margin-top:12px;">
-            <div id="alertsFull" class="alerts-list"></div>
-            <div style="margin-top:12px; display:flex; gap:8px;">
-              <button class="btn ghost" onclick="clearAlerts()">Clear alerts</button>
-              <button class="btn" onclick="exportAlerts()">Export alerts</button>
+          <!-- Leak Checker Main Panel -->
+          <div id="view-check" class="card view" style="display:none;">
+            <h2>Leak Checker</h2>
+            <p class="muted" style="margin-bottom: 16px;">Supply target data: structured credentials, message blocks, numbers or links. Our heuristics compile safety markers and exposure feedback.</p>
+            
+            <div style="display: flex; flex-direction: column; gap: 14px;">
+              <div>
+                <label class="muted" style="display:block; margin-bottom:6px; font-weight:600;">Assessment Input Target</label>
+                <textarea id="inputText" placeholder="Paste data containing emails, links, cards, or custom message lines to test..."></textarea>
+              </div>
+              
+              <div class="controls">
+                <select id="inputType" style="max-width:180px;">
+                  <option value="auto">Auto-detect Type</option>
+                  <option value="email">Email address</option>
+                  <option value="sms">SMS / Chat message</option>
+                  <option value="link">URL Link</option>
+                  <option value="phone">Phone number</option>
+                  <option value="other">Other data</option>
+                </select>
+                <button class="btn" id="analyzeBtn">Generate Leak Score</button>
+                <button class="btn ghost" id="insertSampleBtn">Insert Sample Data</button>
+                <div style="margin-left:auto" class="muted" id="processing" aria-live="polite"></div>
+              </div>
+
+              <!-- Refined Glowing Result Card -->
+              <div id="resultBox" class="result" style="display:none;">
+                <div class="score-display-wrapper">
+                  <div class="score-text-details">
+                    <div class="score-number" id="scoreValue">0</div>
+                    <div class="score-meta-info" id="scoreMeta">Type: — • Detected: —</div>
+                  </div>
+                  <div class="gauge-visual-container">
+                    <svg class="gauge-svg" viewBox="0 0 100 100">
+                      <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+                      <circle class="gauge-fill" id="gaugeFill" cx="50" cy="50" r="40"></circle>
+                    </svg>
+                    <span class="gauge-text" id="riskPill">—</span>
+                  </div>
+                </div>
+                
+                <div class="bar-container" style="display:none;">
+                  <div class="progress-bar-wrap">
+                    <i id="riskBar"></i>
+                  </div>
+                </div>
+                
+                <div class="suggestions-heading">Assessment Safety Warnings:</div>
+                <div class="suggestions" id="suggestions"></div>
+                
+                <div style="margin-top:16px; display:flex; gap:10px;">
+                  <button class="btn ghost" id="copyReportBtn">Copy report</button>
+                  <button class="btn" id="saveAlertBtn">Save Alert</button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- News view -->
-        <div id="view-news" class="card view" style="display:none;">
-          <h2>Latest Cyber Fraud News</h2>
-          <p class="muted">A curated static feed.</p>
-          <div id="newsList" class="news-list" style="margin-top:12px;"></div>
-        </div>
-
-        <!-- Future / Chrome extension view -->
-        <div id="view-future" class="card view" style="display:none;">
-          <h2>Future Scope — Chrome Extension</h2>
-          <p class="muted">Planned: a Chrome extension to detect sensitive fields while browsing and compute leak scores in-page.</p>
-          <div style="margin-top:12px; display:flex;flex-direction:column;gap:10px;">
-            <div class="small">
-              <h3 style="margin:0 0 8px 0">What the extension would do</h3>
-              <ul style="margin:0;padding-left:18px;color:var(--muted)">
-                <li>Detect email/phone/credit-card patterns in forms and warn before submit.</li>
-                <li>Compute a leak score client-side and show an inline badge.</li>
-                <li>Quick actions: mask value, copy safe link, or report phishing.</li>
-                <li>Sync alerts to a backend (optional) for organizational monitoring.</li>
-              </ul>
+          <!-- Saved Alerts Panel -->
+          <div id="view-alerts" class="card view" style="display:none;">
+            <h2>Exposure Warnings & Alerts Log</h2>
+            <p class="muted" style="margin-bottom: 16px;">Archived leak reports flagged for review and export.</p>
+            
+            <div>
+              <div id="alertsFull" class="alerts-list"></div>
+              <div style="margin-top:18px; display:flex; gap:10px;">
+                <button class="btn danger" id="clearAlertsBtn">Clear Alerts</button>
+                <button class="btn" id="exportAlertsBtn">Export Reports (.JSON)</button>
+              </div>
             </div>
-            <div class="small">
-              <h3 style="margin:0 0 8px 0">Starter manifest</h3>
-              <pre style="margin:0;background:rgba(0,0,0,0.25);padding:10px;border-radius:8px;color:var(--muted);font-size:12px;overflow:auto">{
-  "manifest_version":3,
-  "name":"CyberGuardians Helper",
-  "version":"0.1",
-  "permissions":["activeTab","storage","scripting"],
-  "action": {"default_popup":"popup.html"}
+          </div>
+
+          <!-- Curated News Panel -->
+          <div id="view-news" class="card view" style="display:none;">
+            <h2>Fraud Awareness & Security Feeds</h2>
+            <p class="muted">Static educational digest highlighting safety protocols.</p>
+            <div id="newsList" class="news-list"></div>
+          </div>
+
+          <!-- Developer Manifest Roadmap Panel -->
+          <div id="view-future" class="card view" style="display:none;">
+            <h2>Development Roadmap: Extension Support</h2>
+            <p class="muted">Proposals for dynamic inline scanning using content-script APIs.</p>
+            
+            <div style="margin-top:16px; display:flex; flex-direction:column; gap:16px;">
+              <div class="card small" style="background: rgba(255,255,255,0.01);">
+                <h3 style="margin-bottom: 8px; font-size:15px;">Target Integration Flows</h3>
+                <ul style="margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.6; font-size: 13px;">
+                  <li>Active scan listeners detecting email or numeric inputs on client pages.</li>
+                  <li>In-situ indicator badge highlighting form compromise values.</li>
+                  <li>One-click secure hash processing preventing browser form exposure.</li>
+                  <li>Organizational logging to cloud security dash controls.</li>
+                </ul>
+              </div>
+              <div class="card small" style="background: rgba(255,255,255,0.01);">
+                <h3 style="margin-bottom: 8px; font-size:15px;">Proposed Extension manifest.json</h3>
+                <pre style="margin:0; background:rgba(0,0,0,0.3); padding:14px; border-radius:var(--radius-md); color:#9cdcfe; font-size:12px; font-family:monospace; overflow-x:auto;">{
+  "manifest_version": 3,
+  "name": "CyberGuardians Engine",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "storage", "scripting"],
+  "action": {
+    "default_popup": "popup.html"
+  }
 }</pre>
-            </div>
-          </div>
-        </div>
-      <!-- Right column: Live stats, alerts, news -->
-      <aside>
-        <div class="side-stack">
-          <div class="card small">
-            <h3 style="margin:0 0 8px 0">Live Summary</h3>
-            <div class="muted">A snapshot of results from this browser session.</div>
-            <div style="margin-top:12px; display:flex; gap:10px;">
-              <div style="flex:1">
-                <div style="font-size:12px;color:var(--muted)">Last checked</div>
-                <div id="sidebar-last" style="font-weight:700;margin-top:6px">—</div>
-              </div>
-              <div style="flex:1">
-                <div style="font-size:12px;color:var(--muted)">Top risk</div>
-                <div id="sidebar-top" style="font-weight:700;margin-top:6px">—</div>
               </div>
             </div>
           </div>
+        </div>
 
-          <div class="card small">
-            <h3 style="margin:0 0 8px 0">Alerts</h3>
-            <div id="sidebarAlerts" class="alerts-list muted" style="max-height:160px"></div>
-          </div>
+        <!-- Sidebar Right Column (Overview summaries) -->
+        <aside>
+          <div class="side-stack">
+            <div class="card small">
+              <h3 style="margin-bottom: 6px;">Live Metrics Summary</h3>
+              <div class="muted">Brief overview of local checks.</div>
+              <div style="margin-top:16px; display:flex; gap:16px;">
+                <div style="flex:1">
+                  <div style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;">Last Check Run</div>
+                  <div id="sidebar-last" style="font-size:13px; font-weight:700; margin-top:6px; color:#fff;">—</div>
+                </div>
+                <div style="flex:1">
+                  <div style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;">Top Threat Category</div>
+                  <div id="sidebar-top" style="font-size:13px; font-weight:700; margin-top:6px; color:var(--danger);">—</div>
+                </div>
+              </div>
+            </div>
 
-          <div class="card small">
-            <h3 style="margin:0 0 8px 0">News feed</h3>
-            <div id="sidebarNews" class="news-list muted" style="max-height:170px"></div>
-            <div style="margin-top:10px;display:flex;gap:8px;">
-              <button class="btn ghost" onclick="markAllRead()">Mark all read</button>
-              <button class="btn" onclick="refreshNews()">Refresh</button>
+            <div class="card small">
+              <h3 style="margin-bottom: 6px;">Alerts Log Peek</h3>
+              <div id="sidebarAlerts" class="alerts-list muted" style="max-height:160px;"></div>
+            </div>
+
+            <div class="card small">
+              <h3 style="margin-bottom: 6px;">Security Advisories</h3>
+              <div id="sidebarNews" class="news-list muted" style="max-height:200px;"></div>
+              <div style="margin-top:16px; display:flex; gap:8px;">
+                <button class="btn ghost" id="sidebarMarkReadBtn" style="font-size:12px; padding:8px 12px;">Mark read</button>
+                <button class="btn" id="sidebarRefreshBtn" style="font-size:12px; padding:8px 12px;">Refresh</button>
+              </div>
             </div>
           </div>
-        </div>
-      </aside>
-
+        </aside>
       </section>
     </main>
   </div>
 
-  <script>
-  function enterDashboard() {
-    document.getElementById('homepage').style.display = 'none';
-    document.getElementById('dashboard-section').style.display = 'block';
-  }
-</script>
-
+  <!-- Toast Notification anchor -->
+  <div id="toast-container"></div>
 </body>
 </html>
